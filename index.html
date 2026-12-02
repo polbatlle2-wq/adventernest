@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendari d'Advent Màgic</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display (elegant/festiu) i Plus Jakarta Sans (net/llegible) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti per a les celebracions -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Configuració de fonts i variables de tema */
+        :root {
+            --bg-gradient-start: #4a0e17;
+            --bg-gradient-mid: #2b090e;
+            --bg-gradient-end: #142b23;
+            --card-closed-bg: linear-gradient(145deg, #7a1826, #520d17);
+            --card-closed-border: #d4af37;
+            --card-open-bg: linear-gradient(145deg, #1b4332, #0f291e);
+            --accent-gold: #f3c64f;
+            --accent-gold-hover: #ffd970;
+            --text-cream: #fdf8f0;
+        }
+
+        /* Tema Bosc Nevós (Verd i Daurat) */
+        body.theme-forest {
+            --bg-gradient-start: #123524;
+            --bg-gradient-mid: #0b2217;
+            --bg-gradient-end: #2c1016;
+            --card-closed-bg: linear-gradient(145deg, #1d4d36, #113021);
+            --card-closed-border: #e0b84c;
+            --card-open-bg: linear-gradient(145deg, #6e1724, #470c15);
+        }
+
+        /* Tema Nit d'Hivern (Blau Nit i Plata/Or) */
+        body.theme-winter {
+            --bg-gradient-start: #0f172a;
+            --bg-gradient-mid: #1e293b;
+            --bg-gradient-end: #090d16;
+            --card-closed-bg: linear-gradient(145deg, #1e3a8a, #172554);
+            --card-closed-border: #cbd5e1;
+            --card-open-bg: linear-gradient(145deg, #334155, #1e293b);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at top, var(--bg-gradient-start), var(--bg-gradient-mid) 55%, var(--bg-gradient-end) 100%);
+            color: var(--text-cream);
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background 0.5s ease;
+        }
+
+        h1, h2, h3, .font-serif-festive {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Canvas de neu de fons */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Targetes del calendari */
+        .advent-card {
+            background: var(--card-closed-bg);
+            border: 1.5px solid rgba(212, 175, 55, 0.45);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.15);
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .advent-card::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border: 1px dashed rgba(243, 198, 79, 0.25);
+            border-radius: 0.75rem;
+            pointer-events: none;
+        }
+
+        .advent-card:hover:not(.locked) {
+            transform: translateY(-6px) scale(1.02);
+            border-color: var(--accent-gold);
+            box-shadow: 0 18px 30px -8px rgba(0, 0, 0, 0.65), 0 0 18px rgba(243, 198, 79, 0.25);
+        }
+
+        .advent-card.opened {
+            background: var(--card-open-bg);
+            border-color: rgba(110, 231, 183, 0.5);
+        }
+
+        /* Foto integrada dins de les caselles obertes mantenint llegibilitat */
+        .advent-card.opened.has-shared-photo {
+            background-image: linear-gradient(180deg, rgba(10, 25, 19, 0.55) 0%, rgba(10, 25, 19, 0.25) 45%, rgba(10, 25, 19, 0.78) 100%), var(--shared-photo-url);
+            background-size: cover;
+            background-position: center;
+            border-color: rgba(243, 198, 79, 0.75);
+        }
+
+        .advent-card.opened.has-shared-photo::before {
+            border-color: rgba(255, 255, 255, 0.35);
+        }
+
+        .advent-card.locked {
+            opacity: 0.65;
+            filter: grayscale(0.35);
+            cursor: not-allowed;
+        }
+
+        /* Peces del mosaic per descobrir la foto completa */
+        .mosaic-piece {
+            position: relative;
+            background-size: 600% 400%;
+            transition: all 0.45s ease;
+        }
+
+        .mosaic-piece.revealed {
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+        }
+
+        /* Animació de sacsejada per resposta incorrecta */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Scrollbar personalitzat */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(212, 175, 55, 0.4);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(212, 175, 55, 0.7);
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-400 selection:text-red-950">
+
+    <!-- Efecte de neu caient -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Barra superior discreta -->
+    <nav class="relative z-20 max-w-6xl mx-auto px-4 pt-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs sm:text-sm text-amber-200/80 bg-black/25 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-amber-400/20">
+            <span id="progress-badge" class="font-semibold text-amber-300">0 / 24 oberts</span>
+            <span class="opacity-40">•</span>
+            <span id="date-mode-indicator">Bloquejat per data real</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button onclick="openAdminAuthOrPanel()" class="text-xs sm:text-sm font-medium text-amber-950 bg-amber-400 hover:bg-amber-300 px-4 py-1.5 rounded-full shadow-lg shadow-amber-950/30 transition flex items-center gap-1.5">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+                <span>Personalitzar</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Capçalera Principal -->
+    <header class="relative z-10 max-w-4xl mx-auto px-4 pt-8 pb-10 text-center">
+        <div class="inline-flex items-center justify-center gap-2 px-4 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-300 text-xs uppercase tracking-widest font-semibold mb-4">
+            <span>✨ Especial Nadal ✨</span>
+        </div>
+        <h1 id="cal-title" class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-400 drop-shadow-sm mb-4 leading-tight">
+            Calendari d'Advent de l'Ernest
+        </h1>
+        <p id="cal-subtitle" class="text-base sm:text-lg text-amber-100/85 max-w-2xl mx-auto leading-relaxed">
+            Una endevinalla i una petita sorpresa per cada dia de desembre fins que arribi Nadal ✨
+        </p>
+        <div class="mt-4">
+            <span id="cal-dedication" class="inline-block font-serif-festive italic text-xl sm:text-2xl font-bold tracking-wider text-rose-300 drop-shadow-[0_2px_10px_rgba(244,63,94,0.4)] bg-rose-950/40 border border-rose-400/30 px-6 py-2 rounded-full">
+                T'ESTIMO CARINYO ❤️
+            </span>
+        </div>
+    </header>
+
+    <!-- Graella dels 24 dies -->
+    <main class="relative z-10 max-w-6xl mx-auto px-4 pb-20 space-y-14">
+        <div id="calendar-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
+            <!-- Les 24 caselles es generen dinàmicament via JS -->
+        </div>
+
+        <!-- Secció Mosaic / Revelació de la Foto Especial -->
+        <section id="shared-photo-section" class="max-w-4xl mx-auto bg-black/35 backdrop-blur-md border border-amber-400/35 rounded-3xl p-5 sm:p-8 shadow-2xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest font-bold text-amber-300">
+                        <i data-lucide="image" class="w-4 h-4"></i>
+                        <span>Record Especial del Calendari</span>
+                    </span>
+                    <h2 id="mosaic-heading" class="font-serif-festive text-2xl sm:text-3xl font-bold text-amber-100 mt-1">
+                        Mosaic de la Foto Especial
+                    </h2>
+                    <p id="mosaic-subtitle" class="text-xs sm:text-sm text-amber-100/75 mt-1">
+                        Cada dia obert descobreix una peça del mosaic. Quan obris els 24 dies, es revelarà la foto completa!
+                    </p>
+                </div>
+                <div class="bg-black/40 border border-amber-400/30 rounded-2xl px-4 py-2.5 text-center shrink-0">
+                    <div id="mosaic-counter" class="font-serif-festive text-xl font-bold text-amber-300">0 / 24</div>
+                    <div class="text-[11px] text-amber-100/60 uppercase tracking-wider">Peces descobertes</div>
+                </div>
+            </div>
+
+            <!-- Mosaic de 24 peces (6 columnes x 4 files) -->
+            <div id="mosaic-grid" class="grid grid-cols-6 rounded-2xl overflow-hidden border-2 border-amber-400/40 shadow-xl aspect-[4/3] sm:aspect-[16/10] bg-black/50">
+                <!-- Es genera dinàmicament via JS -->
+            </div>
+
+            <!-- Revelació de la foto completa quan s'obren tots els 24 dies (o en previsualització) -->
+            <div id="completed-photo-banner" class="hidden mt-6 bg-gradient-to-r from-emerald-950/80 via-[#381018]/85 to-emerald-950/80 border-2 border-amber-300/70 rounded-2xl p-5 sm:p-6 text-center space-y-4 shadow-2xl">
+                <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold uppercase tracking-wider">
+                    <i data-lucide="party-popper" class="w-4 h-4"></i>
+                    <span>Calendari Completat! Foto Revelada</span>
+                </div>
+                <h3 class="font-serif-festive text-2xl sm:text-3xl font-bold text-amber-300">
+                    Els 24 dies complets! ❤️
+                </h3>
+                <p class="text-sm sm:text-base text-amber-50/90 max-w-xl mx-auto">
+                    Has obert totes les caselles del calendari! Aquí tens la foto completa per celebrar-ho junts, carinyo.
+                </p>
+                <div class="max-w-md mx-auto rounded-2xl overflow-hidden border-2 border-amber-300/80 shadow-2xl bg-black/40">
+                    <img id="completed-full-photo" src="" alt="Foto completa del calendari d'advent" class="w-full h-auto object-cover">
+                </div>
+                <div id="preview-completed-badge" class="hidden pt-1">
+                    <button type="button" onclick="togglePreviewCompletedMode()" class="text-xs px-4 py-1.5 rounded-full bg-amber-400 text-red-950 font-bold hover:bg-amber-300 transition">
+                        Sortir de la previsualització completada
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Peu de pàgina -->
+    <footer class="relative z-10 text-center pb-8 px-4 text-xs text-amber-200/50">
+        Fet amb ❤️ i esperit nadalenc • Fes clic a <button onclick="openAdminAuthOrPanel()" class="underline hover:text-amber-300">Personalitzar</button> per editar les teves endevinalles i sorpreses.
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: ENDEVINALLA I SORPRESA DEL DIA                               -->
+    <!-- ===================================================================== -->
+    <div id="day-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm transition-opacity">
+        <div class="relative w-full max-w-lg bg-gradient-to-b from-[#2b0c12] to-[#1a070b] border-2 border-amber-400/50 rounded-3xl shadow-2xl overflow-hidden text-amber-50 transform transition-all">
+            
+            <!-- Capçalera del Modal -->
+            <div class="flex items-center justify-between px-6 py-4 bg-black/30 border-b border-amber-400/20">
+                <div class="flex items-center gap-2.5">
+                    <span id="modal-day-badge" class="w-9 h-9 rounded-full bg-amber-400 text-red-950 font-serif-festive font-bold text-lg flex items-center justify-center shadow">
+                        1
+                    </span>
+                    <div>
+                        <h3 id="modal-day-heading" class="font-serif-festive text-lg font-bold text-amber-200">Dia 1 de Desembre</h3>
+                        <p id="modal-day-status" class="text-xs text-amber-300/70">Endevinalla del dia</p>
+                    </div>
+                </div>
+                <button onclick="closeDayModal()" class="p-2 rounded-full hover:bg-white/10 text-amber-200/70 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Cos del Modal: VISTA ENDEVINALLA -->
+            <div id="riddle-view" class="p-6 sm:p-8 space-y-6">
+                <div class="bg-white/5 border border-amber-300/20 rounded-2xl p-5 text-center relative">
+                    <div class="text-2xl mb-2">📜</div>
+                    <p id="modal-riddle-text" class="font-serif-festive text-xl sm:text-2xl text-amber-100 leading-relaxed italic">
+                        "Endevinalla..."
+                    </p>
+                </div>
+
+                <!-- Pista opcional -->
+                <div id="hint-container" class="hidden text-center">
+                    <button type="button" onclick="toggleHintText()" class="text-xs text-amber-300 hover:text-amber-200 underline underline-offset-4 inline-flex items-center gap-1">
+                        <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i> Necessites una pista?
+                    </button>
+                    <p id="modal-hint-text" class="hidden mt-2 text-sm text-amber-200/90 bg-amber-500/10 border border-amber-400/20 rounded-xl px-4 py-2">
+                    </p>
+                </div>
+
+                <!-- Formulari de resposta -->
+                <form id="riddle-form" onsubmit="handleRiddleSubmit(event)" class="space-y-4">
+                    <div>
+                        <label for="riddle-answer-input" class="block text-xs uppercase tracking-wider text-amber-300/80 font-semibold mb-2">
+                            La teva resposta:
+                        </label>
+                        <input type="text" id="riddle-answer-input" autocomplete="off" placeholder="Escriu aquí la solució..."
+                            class="w-full px-4 py-3.5 rounded-xl bg-black/40 border border-amber-400/40 text-white placeholder-amber-100/30 focus:outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-400/20 text-base transition">
+                        <p id="riddle-error-msg" class="hidden text-rose-400 text-sm mt-2 flex items-center gap-1.5">
+                            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                            <span>Ui! No és ben bé això. Torna-ho a provar!</span>
+                        </p>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-red-950 font-bold text-base shadow-lg shadow-amber-950/40 transition flex items-center justify-center gap-2">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                        <span>Obrir la sorpresa</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Cos del Modal: VISTA SORPRESA DESBLOQUEJADA -->
+            <div id="surprise-view" class="hidden p-6 sm:p-8 space-y-5 text-center max-h-[80vh] overflow-y-auto">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Sorpresa desbloquejada!</span>
+                </div>
+
+                <h2 id="surprise-title" class="font-serif-festive text-2xl sm:text-3xl font-bold text-amber-300">
+                    Títol de la sorpresa
+                </h2>
+
+                <!-- Contenidor d'Imatge/GIF -->
+                <div id="surprise-image-wrapper" class="hidden rounded-2xl overflow-hidden border border-amber-400/30 bg-black/30 max-h-64 flex items-center justify-center mx-auto">
+                    <img id="surprise-image" src="" alt="Sorpresa del dia" class="w-full h-auto max-h-64 object-contain" onerror="this.parentElement.classList.add('hidden')">
+                </div>
+
+                <!-- Missatge personalitzat -->
+                <div class="bg-white/5 border border-amber-300/15 rounded-2xl p-5 text-amber-50/95 text-base leading-relaxed whitespace-pre-line">
+                    <p id="surprise-message"></p>
+                </div>
+
+                <!-- Botó d'enllaç opcional -->
+                <div id="surprise-link-wrapper" class="hidden pt-1">
+                    <a id="surprise-link" href="#" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-lg transition">
+                        <span id="surprise-link-text">Veure regal</span>
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                    </a>
+                </div>
+
+                <div class="pt-2">
+                    <button onclick="closeDayModal()" class="text-sm text-amber-300/70 hover:text-amber-200 underline underline-offset-4">
+                        Tornar al calendari
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: CONTRASENYA D'ADMINISTRADOR (SI ESTÀ ACTIVADA)               -->
+    <!-- ===================================================================== -->
+    <div id="pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-[#1f0a0e] border border-amber-400/40 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+            <div class="w-12 h-12 rounded-full bg-amber-400/15 text-amber-300 flex items-center justify-center mx-auto">
+                <i data-lucide="lock" class="w-6 h-6"></i>
+            </div>
+            <h3 class="font-serif-festive text-xl font-bold text-amber-200">Accés de Personalització</h3>
+            <p class="text-xs text-amber-100/70">Introdueix el PIN per editar les endevinalles i sorpreses.</p>
+            <form onsubmit="verifyAdminPin(event)" class="space-y-3">
+                <input type="password" id="admin-pin-input" placeholder="Contrasenya / PIN" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-amber-400/30 text-center text-white focus:outline-none focus:border-amber-300">
+                <p id="pin-error" class="hidden text-xs text-rose-400">PIN incorrecte.</p>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm">Cancel·lar</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 font-bold text-sm">Entrar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: PANELL COMPLET D'EDICIÓ I PERSONALITZACIÓ                    -->
+    <!-- ===================================================================== -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md">
+        <div class="w-full max-w-5xl h-[92vh] bg-[#17090c] border border-amber-400/40 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-amber-50">
+            
+            <!-- Capçalera Panell Edició -->
+            <div class="px-5 py-4 bg-black/40 border-b border-amber-400/20 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-amber-400/20 text-amber-300">
+                        <i data-lucide="wand-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-serif-festive text-xl font-bold text-amber-200">Personalitza el teu Calendari d'Advent</h2>
+                        <p class="text-xs text-amber-200/60">Els canvis es guarden automàticament al teu navegador.</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <!-- Botó estrella: Descarregar HTML llest per publicar -->
+                    <button onclick="exportStandaloneHTML()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg flex items-center gap-2 transition" title="Descarrega un fitxer HTML amb tot el teu contingut incrustat, llest per pujar a Netlify o enviar per WhatsApp/correu">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Descarregar Web (.html)</span>
+                    </button>
+                    <button onclick="closeAdminModal()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pestanyes de navegació -->
+            <div class="flex border-b border-amber-400/20 bg-black/20 px-5 gap-4 text-sm">
+                <button id="tab-btn-days" onclick="switchAdminTab('days')" class="py-3 border-b-2 border-amber-400 text-amber-300 font-semibold flex items-center gap-1.5">
+                    <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                    <span>1. Dies i Endevinalles (1-24)</span>
+                </button>
+                <button id="tab-btn-general" onclick="switchAdminTab('general')" class="py-3 border-b-2 border-transparent text-amber-100/60 hover:text-amber-200 font-medium flex items-center gap-1.5">
+                    <i data-lucide="sliders" class="w-4 h-4"></i>
+                    <span>2. Aspecte, PIN i Còpies</span>
+                </button>
+            </div>
+
+            <!-- PESTAÑA 1: EDICIÓ DELS 24 DIES -->
+            <div id="tab-days" class="flex-1 flex flex-col md:flex-row overflow-hidden">
+                <!-- Selector lateral de dies -->
+                <div class="w-full md:w-64 border-b md:border-b-0 md:border-r border-amber-400/20 bg-black/20 p-3 overflow-x-auto md:overflow-y-auto shrink-0">
+                    <p class="text-xs uppercase tracking-wider text-amber-300/60 font-semibold mb-2 px-1 hidden md:block">Tria un dia per editar:</p>
+                    <div id="admin-day-selector" class="flex md:grid md:grid-cols-3 gap-1.5">
+                        <!-- Botons dels dies 1 al 24 -->
+                    </div>
+                </div>
+
+                <!-- Formulari d'edició del dia seleccionat -->
+                <div class="flex-1 p-5 sm:p-6 overflow-y-auto space-y-5">
+                    <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                        <h3 id="edit-day-title" class="font-serif-festive text-2xl font-bold text-amber-300">Editant el Dia 1</h3>
+                        <button type="button" onclick="previewCurrentEditingDay()" class="text-xs px-3 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 flex items-center gap-1.5 transition">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            <span>Provar aquest dia</span>
+                        </button>
+                    </div>
+
+                    <!-- Bloc Endevinalla -->
+                    <div class="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-4">
+                        <h4 class="text-xs uppercase tracking-wider font-bold text-amber-400 flex items-center gap-1.5">
+                            <i data-lucide="help-circle" class="w-4 h-4"></i> Pas 1: L'Endevinalla (o repte)
+                        </h4>
+
+                        <div>
+                            <label class="block text-xs text-amber-100/80 mb-1">Text de l'endevinalla <span class="text-amber-300/50">(si ho deixes buit, la casella s'obrirà directament sense pregunta)</span></label>
+                            <textarea id="edit-riddle" rows="2" oninput="saveCurrentDayEdits()" placeholder="Ex: Blanc com la neu, dolç com la mel..." class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs text-amber-100/80 mb-1">Resposta/es correcta/es <span class="text-amber-300/50">(separa opcions amb comes)</span></label>
+                                <input type="text" id="edit-answer" oninput="saveCurrentDayEdits()" placeholder="Ex: el torró, torró, turro" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-amber-100/80 mb-1">Pista opcional</label>
+                                <input type="text" id="edit-hint" oninput="saveCurrentDayEdits()" placeholder="Ex: Es menja per Nadal i porta ametlles" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bloc Sorpresa de dins -->
+                    <div class="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-4">
+                        <h4 class="text-xs uppercase tracking-wider font-bold text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="gift" class="w-4 h-4"></i> Pas 2: La Sorpresa de Dins
+                        </h4>
+
+                        <div>
+                            <label class="block text-xs text-amber-100/80 mb-1">Títol de la sorpresa</label>
+                            <input type="text" id="edit-surprise-title" oninput="saveCurrentDayEdits()" placeholder="Ex: Val per un sopar romàntic!" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs text-amber-100/80 mb-1">Missatge / Text de dins</label>
+                            <textarea id="edit-surprise-msg" rows="3" oninput="saveCurrentDayEdits()" placeholder="Escriu aquí el missatge bonic, les instruccions del val o la dedicatòria..." class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300"></textarea>
+                        </div>
+
+                        <!-- Imatge per URL o fitxer -->
+                        <div class="space-y-2">
+                            <label class="block text-xs text-amber-100/80">Imatge o GIF (opcional)</label>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="text" id="edit-surprise-img" oninput="saveCurrentDayEdits()" placeholder="Enganxa una URL d'imatge o puja un fitxer ->" class="flex-1 px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300">
+                                <label class="cursor-pointer px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium flex items-center justify-center gap-1.5 shrink-0 transition">
+                                    <i data-lucide="image-plus" class="w-4 h-4"></i>
+                                    <span>Pujar foto</span>
+                                    <input type="file" accept="image/*" onchange="handleImageUpload(event)" class="hidden">
+                                </label>
+                                <button type="button" onclick="clearCurrentDayImage()" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs">Treure</button>
+                            </div>
+                        </div>
+
+                        <!-- Enllaç opcional -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs text-amber-100/80 mb-1">Text del botó d'enllaç (opcional)</label>
+                                <input type="text" id="edit-link-text" oninput="saveCurrentDayEdits()" placeholder="Ex: Escolta la nostra cançó" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-amber-100/80 mb-1">URL de l'enllaç (YouTube, Spotify, etc.)</label>
+                                <input type="url" id="edit-link-url" oninput="saveCurrentDayEdits()" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white focus:outline-none focus:border-amber-300">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 2: CONFIGURACIÓ GENERAL I EXPORTACIÓ -->
+            <div id="tab-general" class="hidden flex-1 p-6 overflow-y-auto space-y-6">
+                <div class="max-w-2xl mx-auto space-y-6">
+                    
+                    <!-- Títols i Tema -->
+                    <div class="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+                        <h3 class="font-serif-festive text-lg font-bold text-amber-300">Textos de Capçalera i Colors</h3>
+                        
+                        <div>
+                            <label class="block text-xs text-amber-100/80 mb-1">Títol del Calendari</label>
+                            <input type="text" id="setting-title" oninput="saveGeneralSettings()" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs text-amber-100/80 mb-1">Subtítol</label>
+                            <textarea id="setting-subtitle" rows="2" oninput="saveGeneralSettings()" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs text-amber-100/80 mb-1">Dedicatòria especial</label>
+                            <input type="text" id="setting-dedication" oninput="saveGeneralSettings()" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs text-amber-100/80 mb-2">Paleta de colors</label>
+                            <div class="grid grid-cols-3 gap-3">
+                                <button type="button" onclick="setTheme('classic')" class="p-3 rounded-xl border border-amber-400/40 bg-[#4a0e17] text-xs font-semibold text-amber-100 hover:border-amber-300">
+                                    🎄 Nadal Clàssic
+                                </button>
+                                <button type="button" onclick="setTheme('forest')" class="p-3 rounded-xl border border-amber-400/40 bg-[#123524] text-xs font-semibold text-amber-100 hover:border-amber-300">
+                                    🌲 Bosc Nevós
+                                </button>
+                                <button type="button" onclick="setTheme('winter')" class="p-3 rounded-xl border border-slate-400/40 bg-[#0f172a] text-xs font-semibold text-slate-100 hover:border-white">
+                                    ❄️ Nit d'Hivern
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Regles i Seguretat -->
+                    <div class="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+                        <h3 class="font-serif-festive text-lg font-bold text-amber-300">Regles d'Obertura, PIN i Progrés</h3>
+
+                        <label class="flex items-start gap-3 cursor-pointer">
+                            <input type="checkbox" id="setting-date-lock" onchange="saveGeneralSettings()" class="mt-1 w-4 h-4 accent-amber-400 rounded">
+                            <div>
+                                <span class="text-sm font-semibold text-amber-100 block">Bloquejar dies futurs segons la data real</span>
+                                <span class="text-xs text-amber-100/60">Activat per defecte: el dia 1 de desembre només es pot obrir l'1, el dia 2 l'1 i el 2, i així successivament. Pots desactivar-ho temporalment per provar dies futurs.</span>
+                            </div>
+                        </label>
+
+                        <div class="pt-3 border-t border-white/10">
+                            <label class="block text-xs text-amber-100/80 mb-1">Contrasenya / PIN per entrar a "Personalitzar"</label>
+                            <input type="text" id="setting-pin" oninput="saveGeneralSettings()" placeholder="Per defecte: ADVENTERNEST" class="w-full px-3.5 py-2 rounded-xl bg-black/40 border border-amber-400/30 text-sm text-white">
+                            <p class="text-[11px] text-amber-200/50 mt-1">Protegeix aquest panell perquè ningú pugui veure les respostes abans d'hora.</p>
+                        </div>
+
+                        <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <span class="text-sm font-semibold text-amber-100 block">Previsualitzar estat completat (24/24 dies)</span>
+                                <span class="text-xs text-amber-100/60">Comprova com es veu la foto completa quan s'obren tots els dies sense alterar el teu progrés real.</span>
+                            </div>
+                            <button type="button" onclick="previewCompletedCalendarState()" class="px-4 py-2 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-400/40 text-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>Veure estat 24/24</span>
+                            </button>
+                        </div>
+
+                        <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <span class="text-sm font-semibold text-amber-100 block">Reiniciar progrés de les caselles</span>
+                                <span class="text-xs text-amber-100/60">Torna a tancar totes les caselles obertes en aquest dispositiu (no esborra les teves endevinalles).</span>
+                            </div>
+                            <button type="button" onclick="confirmResetProgress()" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                <span>Reiniciar progrés</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Compartir i Còpies de seguretat -->
+                    <div class="bg-emerald-950/30 border border-emerald-500/30 rounded-2xl p-5 space-y-4">
+                        <h3 class="font-serif-festive text-lg font-bold text-emerald-300">Publicar o fer Còpia de Seguretat</h3>
+                        <p class="text-xs text-emerald-100/80 leading-relaxed">
+                            Quan hagis acabat de posar les teves endevinalles i sorpreses, fes clic a <strong>Descarregar Web (.html)</strong>. Es baixarà un únic fitxer amb tota la teva informació guardada a dins. Pots pujar aquest fitxer gratuïtament a <strong>Netlify Drop</strong> (arrossegant-lo) o enviar-lo directament a qui vulguis!
+                        </p>
+
+                        <div class="flex flex-wrap gap-3">
+                            <button type="button" onclick="exportStandaloneHTML()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 transition">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                <span>Descarregar Web (.html)</span>
+                            </button>
+                            <button type="button" onclick="exportJSON()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 text-xs font-medium flex items-center gap-2 transition">
+                                <i data-lucide="file-json" class="w-4 h-4"></i>
+                                <span>Exportar dades (.json)</span>
+                            </button>
+                            <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 text-xs font-medium flex items-center gap-2 transition">
+                                <i data-lucide="upload" class="w-4 h-4"></i>
+                                <span>Importar dades (.json)</span>
+                                <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                            </label>
+                            <button type="button" onclick="resetToDefaultTemplate()" class="px-4 py-2.5 rounded-xl bg-rose-900/40 hover:bg-rose-800/60 text-rose-200 text-xs font-medium flex items-center gap-2 transition">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                <span>Restaurar plantilla inicial</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Notificació Toast (substitut elegant d'alert) -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-2.5 px-4 py-3 rounded-2xl bg-amber-400 text-red-950 font-semibold text-sm shadow-2xl transition-all">
+        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+        <span id="toast-message">Canvis desats!</span>
+    </div>
+
+    <!-- Modal de confirmació personalitzat -->
+    <div id="confirm-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-[#1f0a0e] border border-amber-400/40 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+            <h3 id="confirm-title" class="font-serif-festive text-xl font-bold text-amber-200">Estàs segur?</h3>
+            <p id="confirm-desc" class="text-sm text-amber-100/80">Aquesta acció no es pot desfer.</p>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm">Cancel·lar</button>
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">Sí, continua</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- CONFIGURACIÓ INCRUSTADA (PERMET EXPORTAR L'HTML JA PERSONALITZAT)     -->
+    <!-- ===================================================================== -->
+    <script id="embedded-advent-data" type="application/json">
+        null
+    </script>
+
+    <script>
+        // =========================================================================
+        // 1. DADES PER DEFECTE (24 ENDEVINALLES NADALENQUES EN CATALÀ)
+        // =========================================================================
+        // Imatge especial compartida (IMG_6887.jpg) integrada com a recurs SVG/DataURI per a disponibilitat offline i exportació HTML
+        const SHARED_SPECIAL_PHOTO = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
+                <defs>
+                    <linearGradient id="skyGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="55%" stop-color="#bae6fd"/>
+                        <stop offset="100%" stop-color="#fef08a"/>
+                    </linearGradient>
+                    <linearGradient id="umbrellaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#ea580c"/>
+                        <stop offset="100%" stop-color="#c2410c"/>
+                    </linearGradient>
+                    <linearGradient id="drinkGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#fb923c"/>
+                        <stop offset="100%" stop-color="#ea580c"/>
+                    </linearGradient>
+                </defs>
+                <rect width="800" height="1000" fill="url(#skyGrad)"/>
+                <!-- Para-sol taronja superior -->
+                <path d="M-40,0 L560,0 Q420,230 260,210 Q110,230 -40,140 Z" fill="url(#umbrellaGrad)"/>
+                <path d="M120,0 Q130,115 85,180" stroke="#9a3412" stroke-width="5" fill="none" opacity="0.6"/>
+                <path d="M290,0 Q290,125 255,208" stroke="#9a3412" stroke-width="5" fill="none" opacity="0.6"/>
+                <path d="M440,0 Q425,115 410,185" stroke="#9a3412" stroke-width="5" fill="none" opacity="0.6"/>
+                <!-- Vegetació dreta -->
+                <circle cx="760" cy="520" r="140" fill="#4d7c0f" opacity="0.75"/>
+                <circle cx="790" cy="420" r="110" fill="#65a30d" opacity="0.65"/>
+                <circle cx="755" cy="145" r="14" fill="#f472b6"/>
+                <circle cx="782" cy="165" r="12" fill="#f9a8d4"/>
+                <circle cx="745" cy="175" r="13" fill="#ec4899"/>
+                <!-- Persona del darrere somrient -->
+                <path d="M-20,620 Q20,280 230,270 Q410,275 430,520 L430,1000 L-20,1000 Z" fill="#1e293b"/>
+                <path d="M10,275 L410,275 L425,335 L-5,335 Z" fill="#0f172a"/>
+                <ellipse cx="220" cy="245" rx="145" ry="175" fill="#e8b896"/>
+                <path d="M70,175 Q95,45 250,42 Q385,45 380,180 Q340,120 245,125 Q140,125 70,175 Z" fill="#291d18"/>
+                <circle cx="175" cy="225" r="11" fill="#1f1612"/>
+                <circle cx="285" cy="220" r="11" fill="#1f1612"/>
+                <path d="M180,315 Q235,365 295,305 Q240,330 180,315 Z" fill="#7f1d1d"/>
+                <path d="M188,318 Q235,342 285,310" fill="#fffbeb"/>
+                <!-- Braç abraçant -->
+                <path d="M350,490 Q530,520 675,790 L585,840 Q480,630 330,580 Z" fill="#e8b896"/>
+                <!-- Persona del davant -->
+                <path d="M140,1000 Q175,680 390,660 Q640,660 700,1000 Z" fill="#18181b"/>
+                <ellipse cx="445" cy="495" rx="165" ry="205" fill="#eab997"/>
+                <path d="M275,415 Q295,255 465,255 Q615,260 615,435 Q560,340 445,345 Q340,345 275,415 Z" fill="#271c16"/>
+                <path d="M335,438 Q375,422 412,438" stroke="#271c16" stroke-width="11" stroke-linecap="round" fill="none"/>
+                <path d="M495,435 Q535,422 572,436" stroke="#271d16" stroke-width="11" stroke-linecap="round" fill="none"/>
+                <circle cx="372" cy="472" r="12" fill="#271c16"/>
+                <circle cx="528" cy="470" r="12" fill="#271c16"/>
+                <path d="M442,475 L432,555 Q448,572 468,558" stroke="#d49b76" stroke-width="7" stroke-linecap="round" fill="none"/>
+                <path d="M410,605 Q445,620 482,604" stroke="#9f5b44" stroke-width="7" stroke-linecap="round" fill="none"/>
+                <!-- Copa amb beguda taronja -->
+                <g transform="translate(335, 560)">
+                    <path d="M60,80 L255,40 Q295,180 225,280 Q150,350 75,265 Q25,195 60,80 Z" fill="#ffffff" fill-opacity="0.32" stroke="#ffffff" stroke-width="5"/>
+                    <path d="M75,165 L258,132 Q278,215 215,275 Q150,335 86,258 Q55,212 75,165 Z" fill="url(#drinkGrad)" fill-opacity="0.88"/>
+                    <circle cx="195" cy="185" r="46" fill="#fdba74" opacity="0.9"/>
+                    <circle cx="195" cy="185" r="34" fill="#fb923c"/>
+                    <ellipse cx="215" cy="235" rx="18" ry="38" fill="#451a03" transform="rotate(-18 215 235)"/>
+                    <path d="M168,308 L182,425 L238,435" stroke="#ffffff" stroke-opacity="0.65" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                    <!-- Dits subjectant la copa -->
+                    <rect x="25" y="135" width="75" height="34" rx="17" fill="#eab997" transform="rotate(-12 25 135)"/>
+                    <rect x="22" y="172" width="78" height="34" rx="17" fill="#eab997" transform="rotate(-6 22 172)"/>
+                    <rect x="28" y="208" width="74" height="34" rx="17" fill="#eab997" transform="rotate(4 28 208)"/>
+                    <rect x="155" y="115" width="95" height="36" rx="18" fill="#eab997" transform="rotate(-16 155 115)"/>
+                </g>
+            </svg>
+        `);
+
+        const DEFAULT_DATA = {
+            title: "Calendari d'Advent de l'Ernest",
+            subtitle: "Una endevinalla i una petita sorpresa per cada dia de desembre fins que arribi Nadal ✨",
+            dedication: "T'ESTIMO CARINYO ❤️",
+            theme: "classic",
+            dateLock: true,
+            pin: "ADVENTERNEST",
+            days: [
+                {
+                    day: 1,
+                    icon: "🎄",
+                    riddle: "Soc verd tot l'any, tinc agulles però no cuso, i al desembre m'omplen de boles i llums. Qui soc?",
+                    answer: "arbre de nadal, l'arbre de nadal, avet, l'avet, el pi",
+                    hint: "El posem al menjador guarnit amb una estrella al capdamunt.",
+                    surpriseTitle: "Benvingut Desembre! 🎄",
+                    surpriseMessage: "Comença el compte enrere més màgic de l'any! Avui tens un val per prendre una xocolata desfeta ben calenta amb xurros o melindros.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 2,
+                    icon: "🪵",
+                    riddle: "Porto barretina vermella, em tapen amb una manta perquè no tingui fred i si em donen cops de bastó cago neules i torrons.",
+                    answer: "tió, el tió, tió de nadal, caga tió",
+                    hint: "Li cantem una cançó molt típica a Catalunya abans de Nadal.",
+                    surpriseTitle: "El Tió ja es prepara! 🪵",
+                    surpriseMessage: "No t'oblidis de donar-li mandarina i peles de plàtan cada nit perquè agafi forces!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 3,
+                    icon: "❄️",
+                    riddle: "Caic del cel sense fer soroll, ho vesteixo tot de blanc i si m'agafes amb la mà em desfaig al moment.",
+                    answer: "neu, la neu, floc de neu",
+                    hint: "Només apareix quan fa molt de fred a l'hivern.",
+                    surpriseTitle: "Tarda de manta i pel·lícula ❄️",
+                    surpriseMessage: "Avui toca triar la teva pel·lícula nadalenca preferida i fer sessió de sofà amb crispetes.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 4,
+                    icon: "⭐",
+                    riddle: "Brillo ben amunt al cel de nit i vaig guiar els tres Reis d'Orient fins al portal de Betlem.",
+                    answer: "estrella, l'estrella, estrella de nadal, estel",
+                    hint: "També corona la punta de l'arbre de Nadal.",
+                    surpriseTitle: "Un desig sota les estrelles ⭐",
+                    surpriseMessage: "Pensa un desig per a aquest nou any que s'acosta. Segur que es compleix!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 5,
+                    icon: "🍬",
+                    riddle: "Soc dolç, fet d'ametlla i mel, i només surto de la caixa quan arriben les festes de Nadal.",
+                    answer: "torró, el torró, turró",
+                    hint: "N'hi ha de Xixona, d'Alacant, de xocolata, de crema cremada...",
+                    surpriseTitle: "Moment dolç! 🍫",
+                    surpriseMessage: "Aquest val et dona dret a triar el teu dolç o capritx preferit d'aquesta setmana.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 6,
+                    icon: "🧣",
+                    riddle: "M'enrotllo al teu coll quan surts al carrer al desembre perquè no agafis un bon refredat.",
+                    answer: "bufanda, la bufanda",
+                    hint: "Va a conjunt amb els guants i el gorro de llana.",
+                    surpriseTitle: "Passejada d'hivern 🧣",
+                    surpriseMessage: "Abriga't bé! Sortim a fer un tomb per veure els llums de Nadal de la ciutat.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 7,
+                    icon: "🎶",
+                    riddle: "Som cançons alegres que es canten en família vora el pessebre i l'arbre de Nadal.",
+                    answer: "nadales, les nadales, nadala, villancicos",
+                    hint: "'El desembre congelat' o 'Fum, fum, fum' en són exemples.",
+                    surpriseTitle: "La nostra banda sonora 🎶",
+                    surpriseMessage: "Posa la música ben forta i canta a ple pulmó! Aquí tens una llista per animar el dia.",
+                    image: "",
+                    linkText: "Escolta nadales a YouTube",
+                    linkUrl: "https://www.youtube.com/results?search_query=nadales+en+catala"
+                },
+                {
+                    day: 8,
+                    icon: "🕯️",
+                    riddle: "Tinc una flama petita al capdamunt, faig olor de canyella o vainilla i il·lumino la taula de festa.",
+                    answer: "espelma, l'espelma, ciri",
+                    hint: "Com més estona estic encesa, més petita em faig.",
+                    surpriseTitle: "Sopar a la llum de les espelmes 🕯️",
+                    surpriseMessage: "Val per un sopar especial preparat amb molt d'amor (sense mirar el mòbil!).",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 9,
+                    icon: "🍪",
+                    riddle: "Soc cruixent, enrotllada com un tub finet i m'encanta acompanyar el cava i els torrons.",
+                    answer: "neula, la neula, neules, les neules",
+                    hint: "El Tió en caga un munt!",
+                    surpriseTitle: "Tarda de rebosteria 🍪",
+                    surpriseMessage: "Què et sembla si preparem galetes de gingebre o alguna recepta dolça junts?",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 10,
+                    icon: "🦌",
+                    riddle: "Tinc banyes, visc al Pol Nord i el meu nas vermell il·lumina el camí del trineu del Pare Noel.",
+                    answer: "rudolph, ren, el ren",
+                    hint: "Estiro el trineu volant la nit del 24 de desembre.",
+                    surpriseTitle: "Ja queda menys! 🦌",
+                    surpriseMessage: "Avui et mereixes un massatge relaxant d'esquena o de peus de 15 minuts.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 11,
+                    icon: "✉️",
+                    riddle: "S'escriu amb molta il·lusió explicant si t'has portat bé i s'entrega al patge reial.",
+                    answer: "carta, la carta, carta als reis",
+                    hint: "Hi apuntes tot el que desitges que et portin els Reis d'Orient.",
+                    surpriseTitle: "Hora d'escriure desitjos ✉️",
+                    surpriseMessage: "Digues-me una cosa petita que et faria molta il·lusió fer junts aquest mes.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 12,
+                    icon: "🏔️",
+                    riddle: "Represento el naixement de Jesús amb molsa, suro, un riu de paper de plata i un personatge amagat amb barretina.",
+                    answer: "pessebre, el pessebre",
+                    hint: "Hi ha el caganer, els pastors, el bou i la mula.",
+                    surpriseTitle: "Detall amagat 🏔️",
+                    surpriseMessage: "Avui tens un petit detall amagat a casa... busca sota el coixí o dins d'una sabata!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 13,
+                    icon: "🎅",
+                    riddle: "Vaig vestit de vermell i blanc, tinc una barba ben llarga i entro per la xemeneia dient 'Ho, ho, ho!'.",
+                    answer: "pare noel, el pare noel, santa claus",
+                    hint: "Viu a Lapònia amb els seus elfs.",
+                    surpriseTitle: "Esperit del Nord 🎅",
+                    surpriseMessage: "Avui no et toca cuinar ni recollir la taula. Dia lliure de tasques!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 14,
+                    icon: "🥂",
+                    riddle: "Tinc mil bombolletes daurades, faig 'pop!' quan m'obren i serveixo per brindar per la salut i l'amor.",
+                    answer: "cava, el cava, xampany",
+                    hint: "Es serveix en copes altes durant els àpats de Nadal i Cap d'Any.",
+                    surpriseTitle: "Brindis per nosaltres 🥂",
+                    surpriseMessage: "Per tots els moments viscuts aquest any i per tots els que vindran. Chin-chin!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 15,
+                    icon: "🧤",
+                    riddle: "Anem sempre de dos en dos, tenim cinc dits cadascun i escalfem les teves mans quan fas boles de neu.",
+                    answer: "guants, els guants",
+                    hint: "Ens posem a les mans a l'hivern.",
+                    surpriseTitle: "Esmorzar al llit 🥐",
+                    surpriseMessage: "Val bescanviable per un esmorzar complet portat directament al llit el dia que tu triïs.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 16,
+                    icon: "🎁",
+                    riddle: "Vaig embolicat amb paper de colors i un llaç bonic, i ningú sap què porto a dins fins que m'obren.",
+                    answer: "regal, el regal, paquet",
+                    hint: "Es posa sota l'arbre de Nadal.",
+                    surpriseTitle: "Un petit avançament 🎁",
+                    surpriseMessage: "La millor part de qualsevol regal és compartir el temps amb tu. Gràcies per ser-hi cada dia!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 17,
+                    icon: "⛄",
+                    riddle: "Tinc el cos fet de tres boles blanques, una pastanaga per nas i dos botons per ulls.",
+                    answer: "ninot de neu, el ninot de neu",
+                    hint: "Si surt el sol fort, em desfaig.",
+                    surpriseTitle: "Sessió de fotos divertida 📸",
+                    surpriseMessage: "Avui ens hem de fer una foto nadalenca ben divertida (amb banyes de ren o gorro de Pare Noel).",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 18,
+                    icon: "👑",
+                    riddle: "Som tres savis que venim d'Orient seguint un estel, carregats d'or, encens i mirra.",
+                    answer: "reis mags, els reis mags, reis d'orient, els tres reis",
+                    hint: "Ens diem Melcior, Gaspar i Baltasar.",
+                    surpriseTitle: "Una setmana per Nadal! 👑",
+                    surpriseMessage: "Ja només falten 7 dies! Avui toca triar el lloc on anirem a prendre alguna cosa junts.",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 19,
+                    icon: "🔔",
+                    riddle: "Soc daurada, penjo a l'arbre o a la porta i faig 'ting-tang' quan em mous.",
+                    answer: "campana, la campana, picarol, cascavell",
+                    hint: "Anuncio que ja s'acosten les festes.",
+                    surpriseTitle: "Bona vibra nadalenca 🔔",
+                    surpriseMessage: "Avui et dedico una abraçada llarga de 30 segons (de les que recarreguen piles al 100%).",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 20,
+                    icon: "🧦",
+                    riddle: "Normalment em portes als peus, però per Nadal em pengen ben gran vora la llar de foc perquè m'omplin de llaminadures.",
+                    answer: "mitjó, el mitjó, mitjó de nadal",
+                    hint: "Vaig dins les sabates, però el de Nadal és gegant.",
+                    surpriseTitle: "Capritx dolç 🍭",
+                    surpriseMessage: "Tens un val per comprar les teves llaminadures o bombons preferits!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 21,
+                    icon: "🌿",
+                    riddle: "Soc una planta verda amb boletes vermelles; diuen que si ens fem un petó a sota meu porta molta sort en l'amor.",
+                    answer: "vesc, el vesc, grèvol",
+                    hint: "Es penja al marc de la porta per Nadal.",
+                    surpriseTitle: "Sota el vesc 💋",
+                    surpriseMessage: "Aquest val s'ha de cobrar immediatament amb un petó ben gran!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 22,
+                    icon: "🍲",
+                    riddle: "Soc un brou calentó que es menja el dia de Nadal amb pasta gegant farcida de carn.",
+                    answer: "escudella, l'escudella, galets, sopa de galets",
+                    hint: "La pasta té forma de cargol gran.",
+                    surpriseTitle: "Escalfor de llar 🍲",
+                    surpriseMessage: "Ja s'ensuma l'olor dels àpats en família. Quines ganes de celebrar-ho!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 23,
+                    icon: "🌙",
+                    riddle: "Soc la vigília del gran dia, la nit més esperada abans del 25 de desembre.",
+                    answer: "nit de nadal, la nit de nadal",
+                    hint: "Demà al vespre ja hi som!",
+                    surpriseTitle: "Demà és la Nit de Nadal! 🌙",
+                    surpriseMessage: "Prepara el bastó i la cançó del Tió, perquè demà arriba la màgia!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                },
+                {
+                    day: 24,
+                    icon: "🎉",
+                    riddle: "Arriba el gran dia! Quina paraula fem servir per desitjar alegria a tothom aquestes festes?",
+                    answer: "bon nadal, nadal, feliç nadal",
+                    hint: "Són dues paraules: B _ _   N _ _ _ _ !",
+                    surpriseTitle: "BON NADAL! 🎄✨❤️",
+                    surpriseMessage: "Has completat tot el Calendari d'Advent! Espero que hagis gaudit de cada endevinalla i cada petit detall.\n\nQue tinguis un Nadal ple de màgia, rialles i moments inoblidables!",
+                    image: "",
+                    linkText: "",
+                    linkUrl: ""
+                }
+            ]
+        };
+
+        // =========================================================================
+        // 2. ESTAT DE L'APLICACIÓ I PERSISTÈNCIA
+        // =========================================================================
+        const STORAGE_KEY_DATA = "advent_calendar_custom_data_v1";
+        const STORAGE_KEY_PROGRESS = "advent_calendar_opened_days_v1";
+
+        let appData = null;
+        let openedDays = []; // Array amb els números dels dies oberts (ex: [1, 2, 5])
+        let currentOpenDay = null; // Dia que s'està visualitzant al modal
+        let currentEditingDay = 1; // Dia seleccionat al panell d'administració
+        let isPreviewCompletedState = false; // Previsualització temporal de l'estat 24/24
+
+        // Carregar dades inicials (prioritat: localStorage -> dades incrustades a l'HTML -> DEFAULT_DATA)
+        function loadState() {
+            const embeddedScript = document.getElementById("embedded-advent-data");
+            let embeddedData = null;
+            if (embeddedScript && embeddedScript.textContent.trim() !== "null") {
+                try {
+                    embeddedData = JSON.parse(embeddedScript.textContent);
+                } catch (e) {
+                    console.error("Error llegint dades incrustades:", e);
+                }
+            }
+
+            const savedData = localStorage.getItem(STORAGE_KEY_DATA);
+            if (savedData) {
+                try {
+                    appData = JSON.parse(savedData);
+                } catch (e) {
+                    appData = embeddedData || JSON.parse(JSON.stringify(DEFAULT_DATA));
+                }
+            } else {
+                appData = embeddedData || JSON.parse(JSON.stringify(DEFAULT_DATA));
+            }
+
+            const savedProgress = localStorage.getItem(STORAGE_KEY_PROGRESS);
+            if (savedProgress) {
+                try {
+                    openedDays = JSON.parse(savedProgress);
+                } catch (e) {
+                    openedDays = [];
+                }
+            }
+        }
+
+        function saveDataToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appData));
+            } catch (e) {
+                showToast("Avís: L'emmagatzematge local és ple (prova imatges més lleugeres).");
+            }
+        }
+
+        function saveProgressToStorage() {
+            localStorage.setItem(STORAGE_KEY_PROGRESS, JSON.stringify(openedDays));
+        }
+
+        // =========================================================================
+        // 3. RENDERITZAT DEL CALENDARI PRINCIPAL
+        // =========================================================================
+        function getEffectiveOpenedDays() {
+            if (isPreviewCompletedState) {
+                return Array.from({ length: 24 }, (_, idx) => idx + 1);
+            }
+            return openedDays;
+        }
+
+        function renderCalendar() {
+            // Actualitzar títols, dedicatòria i tema
+            document.getElementById("cal-title").textContent = appData.title || "Calendari d'Advent de l'Ernest";
+            document.getElementById("cal-subtitle").textContent = appData.subtitle || "";
+            
+            const dedicationEl = document.getElementById("cal-dedication");
+            if (appData.dedication && appData.dedication.trim() !== "") {
+                dedicationEl.textContent = appData.dedication;
+                dedicationEl.classList.remove("hidden");
+            } else {
+                dedicationEl.classList.add("hidden");
+            }
+            
+            document.title = appData.title || "Calendari d'Advent de l'Ernest";
+
+            document.body.classList.remove("theme-classic", "theme-forest", "theme-winter");
+            if (appData.theme && appData.theme !== "classic") {
+                document.body.classList.add(`theme-${appData.theme}`);
+            }
+
+            // Indicador de progrés i mode de data
+            const activeOpened = getEffectiveOpenedDays();
+            document.getElementById("progress-badge").textContent = `${activeOpened.length} / 24 oberts${isPreviewCompletedState ? " (Vista 24/24)" : ""}`;
+            document.getElementById("date-mode-indicator").textContent = appData.dateLock ? "Bloquejat per data real" : "Mode prova (tots oberts)";
+
+            const grid = document.getElementById("calendar-grid");
+            grid.innerHTML = "";
+            document.body.style.setProperty("--shared-photo-url", `url("${SHARED_SPECIAL_PHOTO}")`);
+
+            const today = new Date();
+            const isDecember = today.getMonth() === 11; // 11 = Desembre en JS
+            const currentDayOfMonth = today.getDate();
+
+            appData.days.forEach((dayObj) => {
+                const isOpened = activeOpened.includes(dayObj.day);
+                
+                // Comprovar bloqueig estricte per data real (només dies <= avui al desembre)
+                let isLockedByDate = false;
+                if (appData.dateLock) {
+                    if (!isDecember) {
+                        isLockedByDate = true;
+                    } else {
+                        isLockedByDate = dayObj.day > currentDayOfMonth;
+                    }
+                }
+
+                const card = document.createElement("button");
+                card.type = "button";
+                card.className = `advent-card rounded-2xl p-4 sm:p-5 aspect-square flex flex-col items-center justify-between text-center group focus:outline-none focus:ring-2 focus:ring-amber-300 ${isOpened ? "opened has-shared-photo" : ""} ${isLockedByDate ? "locked" : ""}`;
+                
+                card.onclick = () => {
+                    if (isLockedByDate) {
+                        card.classList.remove("animate-shake");
+                        void card.offsetWidth;
+                        card.classList.add("animate-shake");
+                        const msg = !isDecember
+                            ? `Encara no som al desembre! Torna el dia ${dayObj.day} de desembre 🎄`
+                            : `Encara no toca! Aquesta sorpresa s'obrirà el ${dayObj.day} de desembre 🎄`;
+                        showToast(msg);
+                        return;
+                    }
+                    openDayModal(dayObj.day);
+                };
+
+                // Icona superior
+                const topRow = document.createElement("div");
+                topRow.className = "w-full flex items-center justify-between text-xs relative z-10";
+                if (isOpened) {
+                    topRow.innerHTML = `<span class="text-emerald-200 bg-black/55 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1 backdrop-blur-sm"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-300"></i> Obert</span><span class="bg-black/45 px-1.5 py-0.5 rounded-full">${dayObj.icon || "🎁"}</span>`;
+                } else if (isLockedByDate) {
+                    topRow.innerHTML = `<span class="text-amber-200/50 flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span><span class="opacity-50">${dayObj.icon || "🎄"}</span>`;
+                } else {
+                    topRow.innerHTML = `<span class="text-amber-300/60 group-hover:text-amber-300 transition"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i></span><span>${dayObj.icon || "🎄"}</span>`;
+                }
+
+                // Número central gran
+                const numEl = document.createElement("div");
+                numEl.className = `relative z-10 font-serif-festive text-4xl sm:text-5xl font-extrabold tracking-tight transition-transform duration-300 group-hover:scale-110 ${
+                    isOpened ? "text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]" : "text-amber-200"
+                }`;
+                numEl.textContent = dayObj.day;
+
+                // Text inferior
+                const bottomEl = document.createElement("div");
+                bottomEl.className = "relative z-10 text-[11px] font-medium tracking-wide uppercase";
+                if (isOpened) {
+                    bottomEl.className += " text-amber-100 bg-black/60 px-2.5 py-1 rounded-full truncate max-w-full backdrop-blur-sm";
+                    bottomEl.textContent = dayObj.surpriseTitle || "Veure sorpresa";
+                } else if (isLockedByDate) {
+                    bottomEl.className += " text-amber-100/40";
+                    bottomEl.textContent = `${dayObj.day} Des.`;
+                } else {
+                    bottomEl.className += " text-amber-300/80 group-hover:text-amber-200";
+                    bottomEl.textContent = dayObj.riddle && dayObj.riddle.trim() !== "" ? "Endevinalla" : "Obrir";
+                }
+
+                card.appendChild(topRow);
+                card.appendChild(numEl);
+                card.appendChild(bottomEl);
+                grid.appendChild(card);
+            });
+
+            renderSharedPhotoMosaic(activeOpened);
+            lucide.createIcons();
+        }
+
+        function renderSharedPhotoMosaic(activeOpened) {
+            const mosaicGrid = document.getElementById("mosaic-grid");
+            const counterEl = document.getElementById("mosaic-counter");
+            const completedBanner = document.getElementById("completed-photo-banner");
+            const fullPhotoEl = document.getElementById("completed-full-photo");
+            const previewBadge = document.getElementById("preview-completed-badge");
+            const headingEl = document.getElementById("mosaic-heading");
+            const subtitleEl = document.getElementById("mosaic-subtitle");
+
+            if (!mosaicGrid) return;
+
+            mosaicGrid.innerHTML = "";
+            const totalOpened = activeOpened.length;
+            const isAllOpened = totalOpened >= 24;
+
+            counterEl.textContent = `${totalOpened} / 24`;
+            fullPhotoEl.src = SHARED_SPECIAL_PHOTO;
+
+            // Graella de 6 columnes x 4 files per a les 24 caselles
+            const cols = 6;
+            const rows = 4;
+
+            for (let i = 1; i <= 24; i++) {
+                const index0 = i - 1;
+                const col = index0 % cols;
+                const row = Math.floor(index0 / cols);
+                const posX = cols > 1 ? (col / (cols - 1)) * 100 : 0;
+                const posY = rows > 1 ? (row / (rows - 1)) * 100 : 0;
+                const isPieceRevealed = activeOpened.includes(i);
+
+                const piece = document.createElement("div");
+                piece.className = `mosaic-piece flex items-center justify-center text-xs sm:text-sm font-serif-festive font-bold ${
+                    isPieceRevealed ? "revealed" : "bg-[#2a0b11]/90 text-amber-200/45 border border-amber-400/15"
+                }`;
+
+                if (isPieceRevealed) {
+                    piece.style.backgroundImage = `url("${SHARED_SPECIAL_PHOTO}")`;
+                    piece.style.backgroundPosition = `${posX}% ${posY}%`;
+                    piece.innerHTML = `<span class="bg-black/45 text-amber-200 text-[10px] sm:text-xs px-1.5 py-0.5 rounded-full backdrop-blur-[1px]">${i}</span>`;
+                } else {
+                    piece.textContent = i;
+                }
+
+                mosaicGrid.appendChild(piece);
+            }
+
+            if (isAllOpened) {
+                headingEl.textContent = "Foto Completa Revelada! 🎉";
+                subtitleEl.textContent = "Has obert els 24 dies del calendari i ja pots veure la foto completa.";
+                completedBanner.classList.remove("hidden");
+                if (isPreviewCompletedState) {
+                    previewBadge.classList.remove("hidden");
+                } else {
+                    previewBadge.classList.add("hidden");
+                }
+            } else {
+                headingEl.textContent = "Mosaic de la Foto Especial";
+                subtitleEl.textContent = "Cada dia obert descobreix una peça del mosaic. Quan obris els 24 dies, es revelarà la foto completa!";
+                completedBanner.classList.add("hidden");
+            }
+        }
+
+        function previewCompletedCalendarState() {
+            isPreviewCompletedState = true;
+            closeAdminModal();
+            renderCalendar();
+            if (typeof confetti === "function") {
+                confetti({
+                    particleCount: 110,
+                    spread: 80,
+                    origin: { y: 0.65 },
+                    colors: ['#f3c64f', '#dc2626', '#10b981', '#ffffff']
+                });
+            }
+            document.getElementById("shared-photo-section")?.scrollIntoView({ behavior: "smooth" });
+            showToast("Previsualitzant l'estat completat (24/24 dies)!");
+        }
+
+        function togglePreviewCompletedMode() {
+            isPreviewCompletedState = false;
+            renderCalendar();
+            showToast("S'ha tornat al progrés real del calendari.");
+        }
+
+        // =========================================================================
+        // 4. LÒGICA DEL MODAL D'ENDEVINALLA I SORPRESA
+        // =========================================================================
+        function openDayModal(dayNumber) {
+            currentOpenDay = dayNumber;
+            const dayObj = appData.days.find(d => d.day === dayNumber);
+            if (!dayObj) return;
+
+            document.getElementById("modal-day-badge").textContent = dayObj.day;
+            document.getElementById("modal-day-heading").textContent = `Dia ${dayObj.day} de Desembre`;
+
+            const isAlreadyOpened = openedDays.includes(dayNumber);
+            const hasRiddle = dayObj.riddle && dayObj.riddle.trim() !== "";
+
+            // Si ja estava obert o no té endevinalla, mostrem directament la sorpresa
+            if (isAlreadyOpened || !hasRiddle) {
+                if (!isAlreadyOpened) {
+                    markDayAsOpened(dayNumber, true);
+                }
+                showSurpriseView(dayObj);
+            } else {
+                showRiddleView(dayObj);
+            }
+
+            const modal = document.getElementById("day-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            lucide.createIcons();
+        }
+
+        function closeDayModal() {
+            const modal = document.getElementById("day-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            currentOpenDay = null;
+        }
+
+        function showRiddleView(dayObj) {
+            document.getElementById("modal-day-status").textContent = "Resol l'endevinalla per obrir-lo";
+            document.getElementById("riddle-view").classList.remove("hidden");
+            document.getElementById("surprise-view").classList.add("hidden");
+
+            document.getElementById("modal-riddle-text").textContent = `«${dayObj.riddle}»`;
+            
+            const input = document.getElementById("riddle-answer-input");
+            input.value = "";
+            document.getElementById("riddle-error-msg").classList.add("hidden");
+
+            // Pista opcional
+            const hintContainer = document.getElementById("hint-container");
+            const hintText = document.getElementById("modal-hint-text");
+            hintText.classList.add("hidden");
+            if (dayObj.hint && dayObj.hint.trim() !== "") {
+                hintContainer.classList.remove("hidden");
+                hintText.textContent = dayObj.hint;
+            } else {
+                hintContainer.classList.add("hidden");
+            }
+
+            setTimeout(() => input.focus(), 100);
+        }
+
+        function toggleHintText() {
+            document.getElementById("modal-hint-text").classList.toggle("hidden");
+        }
+
+        // Normalitza text (treu accents, majúscules, signes de puntuació i articles bàsics)
+        function normalizeText(str) {
+            return str
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "") // Treu accents
+                .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()¿?¡!'"]/g, "")
+                .replace(/^(el |la |els |les |l'|un |una |uns |unes )/i, "") // Treu articles inicials
+                .trim();
+        }
+
+        function handleRiddleSubmit(e) {
+            e.preventDefault();
+            if (!currentOpenDay) return;
+
+            const dayObj = appData.days.find(d => d.day === currentOpenDay);
+            const userInput = normalizeText(document.getElementById("riddle-answer-input").value);
+
+            if (!userInput) return;
+
+            // Suporta múltiples respostes vàlides separades per comes
+            const validAnswers = (dayObj.answer || "")
+                .split(",")
+                .map(ans => normalizeText(ans))
+                .filter(ans => ans.length > 0);
+
+            // Si el creador no va posar resposta, qualsevol text l'obre
+            const isCorrect = validAnswers.length === 0 || validAnswers.some(valid => {
+                return userInput === valid || (valid.length > 3 && userInput.includes(valid));
+            });
+
+            if (isCorrect) {
+                markDayAsOpened(dayObj.day, true);
+                showSurpriseView(dayObj);
+            } else {
+                const errorEl = document.getElementById("riddle-error-msg");
+                const inputEl = document.getElementById("riddle-answer-input");
+                errorEl.classList.remove("hidden");
+                inputEl.classList.remove("animate-shake");
+                void inputEl.offsetWidth; // Reinicia l'animació
+                inputEl.classList.add("animate-shake");
+                inputEl.focus();
+            }
+        }
+
+        function markDayAsOpened(dayNumber, celebrate = false) {
+            if (!openedDays.includes(dayNumber)) {
+                openedDays.push(dayNumber);
+                saveProgressToStorage();
+                renderCalendar();
+            }
+            if (celebrate && typeof confetti === "function") {
+                const isFullCalendarNow = openedDays.length >= 24;
+                confetti({
+                    particleCount: isFullCalendarNow ? 140 : 80,
+                    spread: isFullCalendarNow ? 95 : 70,
+                    origin: { y: 0.6 },
+                    colors: ['#f3c64f', '#dc2626', '#10b981', '#ffffff']
+                });
+            }
+        }
+
+        function showSurpriseView(dayObj) {
+            document.getElementById("modal-day-status").textContent = "Contingut desbloquejat";
+            document.getElementById("riddle-view").classList.add("hidden");
+            document.getElementById("surprise-view").classList.remove("hidden");
+
+            document.getElementById("surprise-title").textContent = dayObj.surpriseTitle || `Sorpresa del Dia ${dayObj.day}`;
+            document.getElementById("surprise-message").textContent = dayObj.surpriseMessage || "";
+
+            // Imatge
+            const imgWrapper = document.getElementById("surprise-image-wrapper");
+            const imgEl = document.getElementById("surprise-image");
+            if (dayObj.image && dayObj.image.trim() !== "") {
+                imgEl.src = dayObj.image.trim();
+                imgWrapper.classList.remove("hidden");
+            } else {
+                imgWrapper.classList.add("hidden");
+                imgEl.src = "";
+            }
+
+            // Enllaç opcional
+            const linkWrapper = document.getElementById("surprise-link-wrapper");
+            const linkEl = document.getElementById("surprise-link");
+            const linkTextEl = document.getElementById("surprise-link-text");
+            if (dayObj.linkUrl && dayObj.linkUrl.trim() !== "") {
+                linkEl.href = dayObj.linkUrl.trim();
+                linkTextEl.textContent = (dayObj.linkText && dayObj.linkText.trim() !== "") ? dayObj.linkText : "Obrir enllaç";
+                linkWrapper.classList.remove("hidden");
+            } else {
+                linkWrapper.classList.add("hidden");
+            }
+
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 5. PANELL D'ADMINISTRACIÓ I EDICIÓ
+        // =========================================================================
+        function openAdminAuthOrPanel() {
+            if (appData.pin && appData.pin.trim() !== "") {
+                document.getElementById("admin-pin-input").value = "";
+                document.getElementById("pin-error").classList.add("hidden");
+                const pinModal = document.getElementById("pin-modal");
+                pinModal.classList.remove("hidden");
+                pinModal.classList.add("flex");
+                setTimeout(() => document.getElementById("admin-pin-input").focus(), 100);
+            } else {
+                openAdminModal();
+            }
+        }
+
+        function closePinModal() {
+            const pinModal = document.getElementById("pin-modal");
+            pinModal.classList.add("hidden");
+            pinModal.classList.remove("flex");
+        }
+
+        function verifyAdminPin(e) {
+            e.preventDefault();
+            const entered = document.getElementById("admin-pin-input").value.trim();
+            const expected = (appData.pin || "ADVENTERNEST").trim();
+            if (entered.toUpperCase() === expected.toUpperCase()) {
+                closePinModal();
+                openAdminModal();
+            } else {
+                document.getElementById("pin-error").classList.remove("hidden");
+            }
+        }
+
+        function openAdminModal() {
+            // Omplir camps generals
+            document.getElementById("setting-title").value = appData.title || "";
+            document.getElementById("setting-subtitle").value = appData.subtitle || "";
+            document.getElementById("setting-dedication").value = appData.dedication || "";
+            document.getElementById("setting-date-lock").checked = !!appData.dateLock;
+            document.getElementById("setting-pin").value = appData.pin !== undefined ? appData.pin : "ADVENTERNEST";
+
+            renderAdminDaySelector();
+            selectAdminDay(currentEditingDay);
+
+            const modal = document.getElementById("admin-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            lucide.createIcons();
+        }
+
+        function closeAdminModal() {
+            const modal = document.getElementById("admin-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            renderCalendar();
+        }
+
+        function switchAdminTab(tabName) {
+            const tabDays = document.getElementById("tab-days");
+            const tabGeneral = document.getElementById("tab-general");
+            const btnDays = document.getElementById("tab-btn-days");
+            const btnGeneral = document.getElementById("tab-btn-general");
+
+            if (tabName === "days") {
+                tabDays.classList.remove("hidden");
+                tabGeneral.classList.add("hidden");
+                btnDays.className = "py-3 border-b-2 border-amber-400 text-amber-300 font-semibold flex items-center gap-1.5";
+                btnGeneral.className = "py-3 border-b-2 border-transparent text-amber-100/60 hover:text-amber-200 font-medium flex items-center gap-1.5";
+            } else {
+                tabDays.classList.add("hidden");
+                tabGeneral.classList.remove("hidden");
+                btnGeneral.className = "py-3 border-b-2 border-amber-400 text-amber-300 font-semibold flex items-center gap-1.5";
+                btnDays.className = "py-3 border-b-2 border-transparent text-amber-100/60 hover:text-amber-200 font-medium flex items-center gap-1.5";
+            }
+        }
+
+        function renderAdminDaySelector() {
+            const container = document.getElementById("admin-day-selector");
+            container.innerHTML = "";
+
+            appData.days.forEach(d => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                const isSelected = d.day === currentEditingDay;
+                btn.className = `px-3 py-2.5 rounded-xl font-bold text-sm transition shrink-0 flex items-center justify-center gap-1 ${
+                    isSelected
+                        ? "bg-amber-400 text-red-950 shadow-md"
+                        : "bg-white/5 hover:bg-white/15 text-amber-100 border border-white/10"
+                }`;
+                btn.textContent = `Dia ${d.day}`;
+                btn.onclick = () => selectAdminDay(d.day);
+                container.appendChild(btn);
+            });
+        }
+
+        function selectAdminDay(dayNumber) {
+            currentEditingDay = dayNumber;
+            renderAdminDaySelector();
+
+            const dayObj = appData.days.find(d => d.day === dayNumber);
+            if (!dayObj) return;
+
+            document.getElementById("edit-day-title").textContent = `Editant el Dia ${dayObj.day} ${dayObj.icon || ""}`;
+            document.getElementById("edit-riddle").value = dayObj.riddle || "";
+            document.getElementById("edit-answer").value = dayObj.answer || "";
+            document.getElementById("edit-hint").value = dayObj.hint || "";
+            document.getElementById("edit-surprise-title").value = dayObj.surpriseTitle || "";
+            document.getElementById("edit-surprise-msg").value = dayObj.surpriseMessage || "";
+            document.getElementById("edit-surprise-img").value = dayObj.image || "";
+            document.getElementById("edit-link-text").value = dayObj.linkText || "";
+            document.getElementById("edit-link-url").value = dayObj.linkUrl || "";
+        }
+
+        function saveCurrentDayEdits() {
+            const dayObj = appData.days.find(d => d.day === currentEditingDay);
+            if (!dayObj) return;
+
+            dayObj.riddle = document.getElementById("edit-riddle").value;
+            dayObj.answer = document.getElementById("edit-answer").value;
+            dayObj.hint = document.getElementById("edit-hint").value;
+            dayObj.surpriseTitle = document.getElementById("edit-surprise-title").value;
+            dayObj.surpriseMessage = document.getElementById("edit-surprise-msg").value;
+            dayObj.image = document.getElementById("edit-surprise-img").value;
+            dayObj.linkText = document.getElementById("edit-link-text").value;
+            dayObj.linkUrl = document.getElementById("edit-link-url").value;
+
+            saveDataToStorage();
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // Redimensionar lleugerament amb canvas perquè no ocupi massa memòria
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement("canvas");
+                    const MAX_WIDTH = 800;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > MAX_WIDTH) {
+                        height *= MAX_WIDTH / width;
+                        width = MAX_WIDTH;
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.8);
+                    document.getElementById("edit-surprise-img").value = compressedDataUrl;
+                    saveCurrentDayEdits();
+                    showToast("Imatge carregada correctament! 🖼️");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearCurrentDayImage() {
+            document.getElementById("edit-surprise-img").value = "";
+            saveCurrentDayEdits();
+            showToast("Imatge eliminada");
+        }
+
+        function previewCurrentEditingDay() {
+            const dayToTest = currentEditingDay;
+            closeAdminModal();
+            // Obrim en mode vista prèvia temporal sense marcar-lo com a resolt permanentment si no ho estava
+            const dayObj = appData.days.find(d => d.day === dayToTest);
+            currentOpenDay = dayToTest;
+            document.getElementById("modal-day-badge").textContent = dayObj.day;
+            document.getElementById("modal-day-heading").textContent = `Dia ${dayObj.day} (Vista prèvia)`;
+            
+            if (dayObj.riddle && dayObj.riddle.trim() !== "") {
+                showRiddleView(dayObj);
+            } else {
+                showSurpriseView(dayObj);
+            }
+            const modal = document.getElementById("day-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            lucide.createIcons();
+        }
+
+        function saveGeneralSettings() {
+            appData.title = document.getElementById("setting-title").value;
+            appData.subtitle = document.getElementById("setting-subtitle").value;
+            appData.dedication = document.getElementById("setting-dedication").value;
+            appData.dateLock = document.getElementById("setting-date-lock").checked;
+            appData.pin = document.getElementById("setting-pin").value;
+            saveDataToStorage();
+            renderCalendar();
+        }
+
+        function setTheme(themeName) {
+            appData.theme = themeName;
+            saveDataToStorage();
+            renderCalendar();
+            showToast("Tema de colors actualitzat! 🎨");
+        }
+
+        // =========================================================================
+        // 6. EXPORTACIÓ (HTML AUTÒNOM PER NETLIFY / JSON) I REINICI
+        // =========================================================================
+        function exportStandaloneHTML() {
+            // Clonar el document actual i incrustar el JSON personalitzat dins <script id="embedded-advent-data">
+            const docClone = document.documentElement.cloneNode(true);
+            
+            // Netejar estat visual dels modals al clon perquè arrenqui tancat
+            const modalsToHide = ["day-modal", "pin-modal", "admin-modal", "toast-box", "confirm-modal"];
+            modalsToHide.forEach(id => {
+                const el = docClone.querySelector(`#${id}`);
+                if (el) {
+                    el.classList.add("hidden");
+                    el.classList.remove("flex");
+                }
+            });
+
+            // Netejar la graella renderitzada perquè es generi neta en obrir
+            const grid = docClone.querySelector("#calendar-grid");
+            if (grid) grid.innerHTML = "";
+
+            // Incrustar les dades actuals
+            const embeddedScript = docClone.querySelector("#embedded-advent-data");
+            if (embeddedScript) {
+                embeddedScript.textContent = JSON.stringify(appData);
+            }
+
+            const htmlContent = "<!DOCTYPE html>\n" + docClone.outerHTML;
+            const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "index.html"; // Ideal per pujar directament a Netlify!
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast("Fitxer 'index.html' descarregat! Llest per compartir o pujar a Netlify 🚀");
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "calendari-advent-dades.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Còpia JSON descarregada!");
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && Array.isArray(parsed.days) && parsed.days.length === 24) {
+                        appData = parsed;
+                        saveDataToStorage();
+                        openAdminModal();
+                        renderCalendar();
+                        showToast("Dades importades correctament! ✨");
+                    } else {
+                        showToast("El fitxer JSON no té el format vàlid.");
+                    }
+                } catch (err) {
+                    showToast("Error llegint el fitxer JSON.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function confirmResetProgress() {
+            openConfirmModal(
+                "Reiniciar el progrés?",
+                "Es tornaran a tancar totes les caselles que ja havies obert (les teves endevinalles personalitzades NO s'esborraran).",
+                () => {
+                    isPreviewCompletedState = false;
+                    openedDays = [];
+                    saveProgressToStorage();
+                    renderCalendar();
+                    showToast("Totes les caselles s'han tornat a tancar.");
+                }
+            );
+        }
+
+        function resetToDefaultTemplate() {
+            openConfirmModal(
+                "Restaurar plantilla inicial?",
+                "S'esborraran totes les teves personalitzacions i tornaran les 24 endevinalles d'exemple.",
+                () => {
+                    appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                    openedDays = [];
+                    saveDataToStorage();
+                    saveProgressToStorage();
+                    openAdminModal();
+                    renderCalendar();
+                    showToast("Plantilla restaurada.");
+                }
+            );
+        }
+
+        // =========================================================================
+        // 7. UTILITATS UI (TOAST, MODAL CONFIRMACIÓ I NEU DE FONS)
+        // =========================================================================
+        let toastTimeout = null;
+        function showToast(msg) {
+            const box = document.getElementById("toast-box");
+            document.getElementById("toast-message").textContent = msg;
+            box.classList.remove("hidden");
+            box.classList.add("flex");
+            lucide.createIcons();
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add("hidden");
+                box.classList.remove("flex");
+            }, 3500);
+        }
+
+        function openConfirmModal(title, desc, onConfirm) {
+            document.getElementById("confirm-title").textContent = title;
+            document.getElementById("confirm-desc").textContent = desc;
+            const yesBtn = document.getElementById("confirm-yes-btn");
+            yesBtn.onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
+            const modal = document.getElementById("confirm-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById("confirm-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        // Animació de flocs de neu amb Canvas
+        function initSnowfall() {
+            const canvas = document.getElementById("snow-canvas");
+            const ctx = canvas.getContext("2d");
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            window.addEventListener("resize", () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            });
+
+            const flakeCount = Math.min(80, Math.floor(width / 15));
+            const flakes = Array.from({ length: flakeCount }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 2.5 + 1,
+                speedY: Math.random() * 0.8 + 0.3,
+                speedX: Math.random() * 0.4 - 0.2,
+                opacity: Math.random() * 0.5 + 0.2
+            }));
+
+            function animateSnow() {
+                ctx.clearRect(0, 0, width, height);
+                flakes.forEach(f => {
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 250, 240, ${f.opacity})`;
+                    ctx.fill();
+
+                    f.y += f.speedY;
+                    f.x += f.speedX;
+
+                    if (f.y > height) {
+                        f.y = -5;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width) f.x = 0;
+                    if (f.x < 0) f.x = width;
+                });
+                requestAnimationFrame(animateSnow);
+            }
+            animateSnow();
+        }
+
+        // =========================================================================
+        // 8. INICIALITZACIÓ
+        // =========================================================================
+        window.addEventListener("DOMContentLoaded", () => {
+            loadState();
+            renderCalendar();
+            initSnowfall();
+        });
+    </script>
+</body>
+</html>
